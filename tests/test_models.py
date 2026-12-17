@@ -1,5 +1,4 @@
 import ast
-import asyncio
 import inspect
 from dataclasses import FrozenInstanceError
 from pathlib import Path
@@ -65,16 +64,13 @@ def test_scan_config_defaults_and_isolated_ignore_patterns() -> None:
     assert config_b.ignore_patterns == []
 
 
-def test_run_scan_contract_signature_and_placeholder() -> None:
+def test_run_scan_contract_signature() -> None:
     assert inspect.iscoroutinefunction(run_scan)
 
     sig = inspect.signature(run_scan)
     assert list(sig.parameters.keys()) == ["config", "on_progress", "cancel_event"]
     assert sig.parameters["on_progress"].default is None
     assert sig.parameters["cancel_event"].default is None
-
-    with pytest.raises(NotImplementedError):
-        asyncio.run(run_scan(ScanConfig(target_path=Path("."))))
 
 
 def test_core_has_no_ui_or_cli_coupling() -> None:
