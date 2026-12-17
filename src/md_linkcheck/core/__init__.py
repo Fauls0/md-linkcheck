@@ -2,6 +2,7 @@
 
 from .engine import ProgressCallback, run_scan
 from .models import CheckResult, CheckStatus, LinkItem, LinkKind, ScanConfig
+from .parser import extract_links, parse_file
 
 __all__ = [
     "CheckResult",
@@ -10,5 +11,7 @@ __all__ = [
     "LinkKind",
     "ProgressCallback",
     "ScanConfig",
+    "extract_links",
+    "parse_file",
     "run_scan",
 ]
