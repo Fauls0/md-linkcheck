@@ -1,0 +1,22 @@
+# 本地参考笔记（不上传至远程仓库）
+SPEC.md
+
+# 虚拟环境与 Python 缓存
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# 构建产物
+dist/
+build/
+*.egg-info/
+
+# 环境变量与操作系统/编辑器文件
+.env
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
