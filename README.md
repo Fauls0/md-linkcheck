@@ -11,7 +11,8 @@
 - **本地路径校验**：自动剥离 `#锚点` 与 `?查询参数`，解码 `%20` 与中文 URL 编码，基于当前 `.md` 文件目录判断目标是否存在。
 - **异步并发外链校验**：基于 `httpx.AsyncClient` 与 `asyncio.Semaphore` 并发限流，支持重定向与超时控制；优先发 `HEAD`，遇到 `403` / `405` 自动降级流式 `GET` 重试。
 - **原生适配 CI**：全部通过返回退出码 `0`，发现任意断链返回 `1`，目标路径不存在返回 `2`；支持 `--json` 结构化输出。
-- **核心与外壳解耦**：纯逻辑引擎（`core/`）内置 `on_progress` 进度回调与 `cancel_event` 优雅取消机制，为 `v0.2.0` 桌面 GUI 做好架构预留。
+- **核心与外壳解耦**：纯逻辑引擎（`core/`）与命令行（`cli.py`）、桌面界面（`gui/`）严格隔离，内置 `on_progress` 进度回调与 `cancel_event` 优雅取消机制。
+- **桌面 GUI 与免环境 `.exe`**：提供基于 `CustomTkinter` 的桌面端，扫描不卡界面、支持中途取消与结果筛选；GitHub Releases 直接提供免 Python 环境双击即用的 Windows `.exe`。
 
 ## 快速开始（3 分钟上手）
 
@@ -31,6 +32,16 @@ git clone https://github.com/Fauls0/md-linkcheck.git
 cd md-linkcheck
 uv sync
 uv run md-linkcheck README.md
+```
+
+### 方式三：使用桌面 GUI（Windows 免安装 `.exe` 或源码启动）
+
+- **无需 Python 环境（推荐给普通用户）**：前往 [GitHub Releases](https://github.com/Fauls0/md-linkcheck/releases) 下载 `md-linkcheck-windows-x64.exe`，双击即可运行。
+- **从源码启动桌面端**：
+
+```bash
+uv sync --extra gui
+uv run md-linkcheck-gui
 ```
 
 ## 使用示例
@@ -97,8 +108,8 @@ uv run pytest
 ## 变更日志与版本规划
 
 - 完整版本变更记录请查看 [CHANGELOG.md](./CHANGELOG.md)。
-- **`v0.1.0`**（当前版本）：纯逻辑核心引擎（`core/`）+ Typer 命令行工具 + 全离线测试 + GitHub Actions CI。
-- **`v0.2.0`**（规划中）：在不修改核心引擎的前提下，接入桌面 GUI（支持实时进度条与中途取消）并通过 GitHub Actions 自动打包 Windows `.exe`。
+- **`v0.1.0`**：纯逻辑核心引擎（`core/`）+ Typer 命令行工具 + 全离线测试 + GitHub Actions CI。
+- **`v0.2.0`**（当前版本）：在零修改核心引擎代码的前提下新增 `CustomTkinter` 桌面 GUI（后台线程跑 `asyncio`、实时进度条、中途取消、结果筛选）与 GitHub Actions + PyInstaller 自动打包 Windows `.exe`。
 
 ## 许可证
 
