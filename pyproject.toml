@@ -15,6 +15,9 @@ dependencies = [
     "typer>=0.12",
 ]
 
+[project.scripts]
+md-linkcheck = "md_linkcheck.cli:app"
+
 [project.optional-dependencies]
 # v0.2.0 桌面 GUI 预留依赖分组（v0.1.0 安装时不会拉取）
 # 候选框架：CustomTkinter 或 PySide6；打包工具：PyInstaller
