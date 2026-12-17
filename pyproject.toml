@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "md-linkcheck"
-version = "0.1.0"
+version = "0.2.0"
 description = "Recursively check external URLs and local relative links/images in Markdown files."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -17,11 +17,13 @@ dependencies = [
 
 [project.scripts]
 md-linkcheck = "md_linkcheck.cli:app"
+md-linkcheck-gui = "md_linkcheck.gui.app:main"
 
 [project.optional-dependencies]
-# v0.2.0 桌面 GUI 预留依赖分组（v0.1.0 安装时不会拉取）
-# 候选框架：CustomTkinter 或 PySide6；打包工具：PyInstaller
-gui = []
+# v0.2.0 桌面 GUI 可选依赖分组（纯 CLI 安装时不会拉取）
+gui = [
+    "customtkinter>=5.2",
+]
 
 [dependency-groups]
 dev = [
