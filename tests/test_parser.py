@@ -162,3 +162,113 @@ def test_parse_file_reads_fixture_end_to_end() -> None:
             LinkKind.EXTERNAL,
         ),
     ]
+
+
+def test_ignores_single_and_multiline_html_comments() -> None:
+    content = (
+        "<!-- [single-fake](https://bad1.invalid) --> [real-1](ok1.md)\n"
+        "Use `<!--` safely then [real-2](ok2.md)\n"
+        "<!--\n"
+        "[multi-fake](https://bad2.invalid)\n"
+        '<a href="https://bad3.invalid">bad</a>\n'
+        "--> [real-3](ok3.md)\n"
+    )
+    items = extract_links(content, SAMPLE_PATH)
+
+    assert items == [
+        LinkItem(SAMPLE_PATH, 1, "ok1.md", LinkKind.LOCAL),
+        LinkItem(SAMPLE_PATH, 2, "ok2.md", LinkKind.LOCAL),
+        LinkItem(SAMPLE_PATH, 6, "ok3.md", LinkKind.LOCAL),
+    ]
+
+
+def test_normalizes_protocol_relative_urls_to_https_external() -> None:
+    content = "![CDN](//cdn.example.com/logo.png)\n"
+    items = extract_links(content, SAMPLE_PATH)
+
+    assert items == [
+        LinkItem(SAMPLE_PATH, 1, "https://cdn.example.com/logo.png", LinkKind.EXTERNAL)
+    ]
+
+
+def test_extracts_reference_link_definitions_and_ignores_footnotes_or_prose() -> None:
+    content = (
+        "Read [Docs][docs] and [Guide][guide].\n"
+        "[^1]: Footnote with [inline](https://inline.example)\n"
+        "[Note]: see [real](./real.md) for details\n"
+        "\n"
+        '[docs]: https://example.com/docs "Official Docs"\n'
+        "[guide]: <./my guide.md> 'Local Guide'\n"
+        "```\n"
+        "[fake-ref]: https://ignored.invalid\n"
+        "```\n"
+    )
+    items = extract_links(content, SAMPLE_PATH)
+
+    assert items == [
+        LinkItem(SAMPLE_PATH, 2, "https://inline.example", LinkKind.EXTERNAL),
+        LinkItem(SAMPLE_PATH, 3, "./real.md", LinkKind.LOCAL),
+        LinkItem(SAMPLE_PATH, 5, "https://example.com/docs", LinkKind.EXTERNAL),
+        LinkItem(SAMPLE_PATH, 6, "./my guide.md", LinkKind.LOCAL),
+    ]
+
+
+def test_extracts_angle_bracket_autolinks_without_duplicating_markdown_links() -> None:
+    content = (
+        "Visit <https://example.com/auto> and <http://example.org>.\n"
+        "Inline [Wrapped](<https://example.com/once>) only once.\n"
+        "Code `<https://ignored.invalid>` skipped.\n"
+    )
+    items = extract_links(content, SAMPLE_PATH)
+
+    assert items == [
+        LinkItem(SAMPLE_PATH, 1, "https://example.com/auto", LinkKind.EXTERNAL),
+        LinkItem(SAMPLE_PATH, 1, "http://example.org", LinkKind.EXTERNAL),
+        LinkItem(SAMPLE_PATH, 2, "https://example.com/once", LinkKind.EXTERNAL),
+    ]
+
+
+def test_extracts_html_anchor_and_image_links_with_entity_unescaping() -> None:
+    content = (
+        '<p><a href="https://example.com?a=1&amp;b=2">'
+        "<img src='./logo.png' alt='Logo'></a></p>\n"
+        '<a href="#top">top</a> <a href="mailto:hi@example.com">mail</a>\n'
+        '<img src="data:image/png;base64,AAA">\n'
+        '[<img src="badge.svg">](https://github.com/Fauls0/md-linkcheck)\n'
+    )
+    items = extract_links(content, SAMPLE_PATH)
+
+    assert items == [
+        LinkItem(SAMPLE_PATH, 1, "https://example.com?a=1&b=2", LinkKind.EXTERNAL),
+        LinkItem(SAMPLE_PATH, 1, "./logo.png", LinkKind.LOCAL),
+        LinkItem(SAMPLE_PATH, 4, "badge.svg", LinkKind.LOCAL),
+        LinkItem(
+            SAMPLE_PATH,
+            4,
+            "https://github.com/Fauls0/md-linkcheck",
+            LinkKind.EXTERNAL,
+        ),
+    ]
+
+
+def test_parse_file_handles_gbk_bom_and_invalid_bytes(tmp_path: Path) -> None:
+    gbk_file = tmp_path / "gbk.md"
+    gbk_file.write_bytes("# 中文文档\n查看 [指南](./指南.md)\n".encode("gbk"))
+
+    bom_file = tmp_path / "bom.md"
+    bom_file.write_bytes(
+        "[ref]: https://example.com/bom\n".encode("utf-8-sig"),
+    )
+
+    corrupt_file = tmp_path / "corrupt.md"
+    corrupt_file.write_bytes(b"\xff\xfe\x80 [ok](https://example.com/corrupt)\n")
+
+    assert parse_file(gbk_file) == [
+        LinkItem(gbk_file, 2, "./指南.md", LinkKind.LOCAL),
+    ]
+    assert parse_file(bom_file) == [
+        LinkItem(bom_file, 1, "https://example.com/bom", LinkKind.EXTERNAL),
+    ]
+    assert parse_file(corrupt_file) == [
+        LinkItem(corrupt_file, 1, "https://example.com/corrupt", LinkKind.EXTERNAL),
+    ]
