@@ -48,3 +48,5 @@ class ScanConfig:
     concurrency: int = 10
     timeout_seconds: float = 10.0
     ignore_patterns: list[str] = field(default_factory=list)
+    per_host_concurrency: int = 3
+    max_retries: int = 2
