@@ -2,6 +2,23 @@
 
 本项目的所有重要变更都将记录在此文件中。格式参考 [Keep a Changelog](https://keepachangelog.com/)，版本号遵循语义化版本（Semantic Versioning）。
 
+## [0.3.0] - 2026-12-19
+
+### Added
+
+- **按域名限流与 `429`/`503` 退避重试**：`ScanConfig` 新增 `per_host_concurrency`（默认 `3`）与 `max_retries`（默认 `2`），CLI 同步新增 `--per-host-concurrency` 与 `--retries` 参数；遇到限流时自动释放信号量、优先尊重 `Retry-After` 响应头并支持 `cancel_event` 即时打断。
+- **URL 并发去重缓存（Singleflight）**：引擎对剥离 `#锚点` 后相同的外链仅发起 1 次网络请求，多处引用共享结果并完整保留各自原始文件路径与行号。
+- **更全面的 Markdown 与 HTML 解析**：支持引用式链接定义 `[ref]: url`（自动避开脚注与正文冒号）、尖括号自动链接 `<https://...>`、HTML `<a href>` / `<img src>`（自动还原 `&amp;` 等实体）。
+- **仓库根相对路径解析**：自动向上探测 `.git` 仓库根目录，使 `/docs/...` 类路径在 Windows 与 Linux 下均可准确解析。
+
+### Fixed
+
+- **HTML 注释假链接误报**：单趟过滤单行与跨行 `<!-- ... -->` 注释内的链接，行号零偏移。
+- **协议相对 URL 误判**：将 `//cdn.example.com/...` 规范为 `https://...` 并正确归类为外链。
+- **非 UTF-8 编码文件崩溃**：`parse_file()` 按 `utf-8-sig → gb18030 → utf-8 (replace)` 顺序解码，兼容 Windows GBK 文档与带 BOM 文件。
+- **空白异常原因**：捕获 `httpx.HTTPError` 时始终附带异常类名（如 `请求失败 (ConnectError)`），消除空白报错。
+- **维基百科等站点 `HTTP 403`**：`User-Agent` 升级为包含项目地址的标准格式，解决 Wikimedia 等站点的误拦。
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

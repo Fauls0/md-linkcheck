@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "md-linkcheck"
-version = "0.2.0"
+version = "0.3.0"
 description = "Recursively check external URLs and local relative links/images in Markdown files."
 readme = "README.md"
 license = { file = "LICENSE" }
