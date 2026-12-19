@@ -52,8 +52,24 @@ def scan(
     ] = DEFAULT_TARGET,
     concurrency: Annotated[
         int,
-        typer.Option("--concurrency", "-c", min=1, help="外链校验最大并发数。"),
+        typer.Option("--concurrency", "-c", min=1, help="外链校验最大总并发数。"),
     ] = 10,
+    per_host_concurrency: Annotated[
+        int,
+        typer.Option(
+            "--per-host-concurrency",
+            min=1,
+            help="单个域名最大并发数（降低触发 HTTP 429 限流风险）。",
+        ),
+    ] = 3,
+    retries: Annotated[
+        int,
+        typer.Option(
+            "--retries",
+            min=0,
+            help="遇到 HTTP 429/503 限流时的最大退避重试次数。",
+        ),
+    ] = 2,
     timeout: Annotated[
         float,
         typer.Option("--timeout", "-t", min=0.1, help="单次外链请求超时时间（秒）。"),
@@ -77,6 +93,8 @@ def scan(
         concurrency=concurrency,
         timeout_seconds=timeout,
         ignore_patterns=list(ignore) if ignore else [],
+        per_host_concurrency=per_host_concurrency,
+        max_retries=retries,
     )
 
     try:

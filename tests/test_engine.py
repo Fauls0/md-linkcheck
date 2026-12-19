@@ -245,3 +245,90 @@ def test_cli_json_output_ignore_option_and_missing_path(
 
     res_missing = runner.invoke(app, [str(tmp_path / "nope.md")])
     assert res_missing.exit_code == 2
+
+
+def test_run_scan_deduplicates_external_urls_and_preserves_line_numbers(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    file_a = tmp_path / "a.md"
+    file_b = tmp_path / "b.md"
+    file_a.write_text(
+        "[One](https://example.com/shared#top)\n"
+        "[Two](https://example.com/shared#bottom)\n",
+        encoding="utf-8",
+    )
+    file_b.write_text(
+        "[Three](https://example.com/shared)\n[Four](https://example.com/shared#faq)\n",
+        encoding="utf-8",
+    )
+
+    request_count = 0
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal request_count
+        request_count += 1
+        await asyncio.sleep(0.02)
+        return httpx.Response(200)
+
+    _patch_mock_http(monkeypatch, handler)
+
+    results = asyncio.run(run_scan(ScanConfig(target_path=tmp_path, concurrency=4)))
+
+    assert request_count == 1
+    assert len(results) == 4
+    assert all(r.status is CheckStatus.OK for r in results)
+    assert [(r.item.source_file.name, r.item.line_number) for r in results] == [
+        ("a.md", 1),
+        ("a.md", 2),
+        ("b.md", 1),
+        ("b.md", 2),
+    ]
+
+
+def test_run_scan_auto_detects_git_root_for_root_relative_local_links(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "README.md").write_text("# Repo Root", encoding="utf-8")
+    nested = tmp_path / "docs" / "guides"
+    nested.mkdir(parents=True)
+    guide = nested / "intro.md"
+    guide.write_text("Back to [Home](/README.md)\n", encoding="utf-8")
+
+    results = asyncio.run(run_scan(ScanConfig(target_path=guide)))
+
+    assert len(results) == 1
+    assert results[0].status is CheckStatus.OK
+
+
+def test_run_scan_enforces_per_host_concurrency_across_multiple_hosts(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    doc = tmp_path / "hosts.md"
+    lines = [f"[A{i}](https://host-a.example/{i})" for i in range(4)] + [
+        f"[B{i}](https://host-b.example/{i})" for i in range(4)
+    ]
+    doc.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    in_flight_by_host: dict[str, int] = {}
+    peak_by_host: dict[str, int] = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        host = request.url.host
+        in_flight_by_host[host] = in_flight_by_host.get(host, 0) + 1
+        peak_by_host[host] = max(peak_by_host.get(host, 0), in_flight_by_host[host])
+        await asyncio.sleep(0.02)
+        in_flight_by_host[host] -= 1
+        return httpx.Response(200)
+
+    _patch_mock_http(monkeypatch, handler)
+
+    config = ScanConfig(target_path=doc, concurrency=6, per_host_concurrency=2)
+    results = asyncio.run(run_scan(config))
+
+    assert len(results) == 8
+    assert all(r.status is CheckStatus.OK for r in results)
+    assert peak_by_host["host-a.example"] <= 2
+    assert peak_by_host["host-b.example"] <= 2
